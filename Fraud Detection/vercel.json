@@ -14,8 +14,10 @@
     "backend": {
       "root": "fraud-detection-backend",
       "framework": "django",
-      "entrypoint": "frauddetection/wsgi.py",
       "functions": {
+        "frauddetection/asgi.py": {
+          "maxDuration": 60
+        },
         "frauddetection/wsgi.py": {
           "maxDuration": 60
         }
@@ -29,6 +31,10 @@
     },
     {
       "source": "/admin/(.*)",
+      "destination": { "service": "backend" }
+    },
+    {
+      "source": "/ws/(.*)",
       "destination": { "service": "backend" }
     },
     {
