@@ -6,9 +6,9 @@ django-crispy-forms==2.1
 crispy-bootstrap5==0.7
 
 # Database
-# MongoDB support
-djongo
-pymongo==3.12.3
+# PostgreSQL support (for Vercel / Neon / production)
+dj-database-url>=2.1.0
+psycopg2-binary>=2.9.9
 # sqlite3 is built into Python, no need to install separately
 
 # Machine Learning and Data Processing
@@ -30,10 +30,10 @@ openpyxl==3.1.2
 # MFA and Security
 pyotp==2.9.0
 qrcode==7.4.2
-Pillow==10.1.0
+Pillow>=10.1.0
 
 # Performance Monitoring
-psutil==5.9.6
+psutil>=5.9.6
 
 # Caching
 redis==5.0.1
@@ -62,7 +62,7 @@ urllib3==2.1.0
 
 # Security
 cryptography
-bcrypt==4.1.2
+bcrypt>=4.1.2
 
 # SMS Services
 twilio==8.10.0

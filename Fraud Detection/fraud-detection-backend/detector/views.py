@@ -39,7 +39,11 @@ fraud_model = FraudModel()
 # Load the fraud detection model with error handling
 model = None
 try:
-    model_path = 'transaction_detector/transaction_fraud_model.pkl'
+    model_path = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        'transaction_detector',
+        'transaction_fraud_model.pkl',
+    )
     if os.path.exists(model_path):
         import warnings
         with warnings.catch_warnings():

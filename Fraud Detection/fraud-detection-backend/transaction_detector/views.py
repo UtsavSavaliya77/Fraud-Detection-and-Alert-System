@@ -17,8 +17,9 @@ model = None
 preprocessor = None
 
 try:
-    model_path = 'transaction_detector/transaction_fraud_model.pkl'
-    preprocessor_path = 'transaction_detector/transaction_fraud_preprocessor.pkl'
+    _td_dir = os.path.dirname(os.path.abspath(__file__))
+    model_path = os.path.join(_td_dir, 'transaction_fraud_model.pkl')
+    preprocessor_path = os.path.join(_td_dir, 'transaction_fraud_preprocessor.pkl')
     
     if os.path.exists(model_path):
         import warnings

@@ -151,7 +151,9 @@ def generate_dashboard_visualizations(data_path=None):
     """Generate all visualizations for the dashboard"""
     try:
         if data_path is None:
-            data_path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'fraudTrain_small.csv')
+            local_csv = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fraudTrain_small.csv')
+            root_csv = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'fraudTrain_small.csv')
+            data_path = local_csv if os.path.exists(local_csv) else root_csv
         
         # Load data
         data = pd.read_csv(data_path)

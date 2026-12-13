@@ -12,6 +12,7 @@ https://docs.djangoproject.com/en/4.2/ref/settings/
 
 from pathlib import Path
 import os
+import urllib.parse
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -28,7 +29,7 @@ DEBUG = os.environ.get('DEBUG', 'True').lower() == 'true'
 
 ALLOWED_HOSTS = [
     h.strip()
-    for h in os.environ.get('ALLOWED_HOSTS', 'localhost,127.0.0.1,0.0.0.0').split(',')
+    for h in os.environ.get('ALLOWED_HOSTS', 'localhost,127.0.0.1,0.0.0.0,.vercel.app').split(',')
     if h.strip()
 ]
 
@@ -85,12 +86,41 @@ ASGI_APPLICATION = 'frauddetection.asgi.application'
 # Database
 # https://docs.djangoproject.com/en/4.2/ref/settings/#databases
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+_database_url = os.environ.get('DATABASE_URL') or os.environ.get('POSTGRES_URL')
+if _database_url:
+    _db_url = urllib.parse.urlparse(_database_url)
+    _db_query = urllib.parse.parse_qs(_db_url.query)
+    _db_options = {}
+    if 'sslmode' in _db_query:
+        _db_options['sslmode'] = _db_query['sslmode'][0]
+    elif os.environ.get('VERCEL'):
+        _db_options['sslmode'] = 'require'
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.postgresql',
+            'NAME': _db_url.path.lstrip('/'),
+            'USER': urllib.parse.unquote(_db_url.username or ''),
+            'PASSWORD': urllib.parse.unquote(_db_url.password or ''),
+            'HOST': _db_url.hostname,
+            'PORT': _db_url.port or 5432,
+            'CONN_MAX_AGE': 600,
+            'OPTIONS': _db_options,
+        }
     }
-}
+elif os.environ.get('VERCEL'):
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': '/tmp/db.sqlite3',
+        }
+    }
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'db.sqlite3',
+        }
+    }
 
 
 # Password validation
@@ -146,21 +176,31 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 AUTH_USER_MODEL = 'detector.CustomUser'
 
 # CORS Configuration
+_default_origins = [
+    'http://localhost:3000',
+    'http://127.0.0.1:3000',
+    'http://localhost:3001',
+    'http://127.0.0.1:3001',
+]
+for _vercel_host in (
+    os.environ.get('VERCEL_URL'),
+    os.environ.get('VERCEL_BRANCH_URL'),
+    os.environ.get('VERCEL_PROJECT_PRODUCTION_URL'),
+):
+    if _vercel_host:
+        _default_origins.append(f'https://{_vercel_host}')
+
+_default_origins_str = ','.join(_default_origins)
+
 CORS_ALLOWED_ORIGINS = [
     o.strip()
-    for o in os.environ.get(
-        'CORS_ALLOWED_ORIGINS',
-        'http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:3001',
-    ).split(',')
+    for o in os.environ.get('CORS_ALLOWED_ORIGINS', _default_origins_str).split(',')
     if o.strip()
 ]
 
 CSRF_TRUSTED_ORIGINS = [
     o.strip()
-    for o in os.environ.get(
-        'CSRF_TRUSTED_ORIGINS',
-        'http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:3001',
-    ).split(',')
+    for o in os.environ.get('CSRF_TRUSTED_ORIGINS', _default_origins_str).split(',')
     if o.strip()
 ]
 
@@ -253,6 +293,27 @@ SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = 'DENY'
 
 # Logging Configuration
+_is_vercel = bool(os.environ.get('VERCEL'))
+_log_handlers = {
+    'console': {
+        'level': 'DEBUG',
+        'class': 'logging.StreamHandler',
+        'formatter': 'simple',
+    },
+}
+_active_handlers = ['console']
+
+if not _is_vercel:
+    logs_dir = BASE_DIR / 'logs'
+    logs_dir.mkdir(exist_ok=True)
+    _log_handlers['file'] = {
+        'level': 'INFO',
+        'class': 'logging.FileHandler',
+        'filename': logs_dir / 'fraud_detection.log',
+        'formatter': 'verbose',
+    }
+    _active_handlers.append('file')
+
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
@@ -266,44 +327,28 @@ LOGGING = {
             'style': '{',
         },
     },
-    'handlers': {
-        'file': {
-            'level': 'INFO',
-            'class': 'logging.FileHandler',
-            'filename': BASE_DIR / 'logs' / 'fraud_detection.log',
-            'formatter': 'verbose',
-        },
-        'console': {
-            'level': 'DEBUG',
-            'class': 'logging.StreamHandler',
-            'formatter': 'simple',
-        },
-    },
+    'handlers': _log_handlers,
     'root': {
-        'handlers': ['console', 'file'],
+        'handlers': _active_handlers,
         'level': 'INFO',
     },
     'loggers': {
         'django': {
-            'handlers': ['console', 'file'],
+            'handlers': _active_handlers,
             'level': 'INFO',
             'propagate': False,
         },
         'detector': {
-            'handlers': ['console', 'file'],
+            'handlers': _active_handlers,
             'level': 'DEBUG',
             'propagate': False,
         },
     },
 }
 
-# Create logs directory if it doesn't exist
-logs_dir = BASE_DIR / 'logs'
-logs_dir.mkdir(exist_ok=True)
-
 # File Upload Settings
 MEDIA_URL = '/media/'
-MEDIA_ROOT = BASE_DIR / 'media'
+MEDIA_ROOT = Path('/tmp/media') if _is_vercel else BASE_DIR / 'media'
 
 # Maximum file upload size (10MB)
 MAX_UPLOAD_SIZE = 10485760

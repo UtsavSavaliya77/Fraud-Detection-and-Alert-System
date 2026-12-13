@@ -13,8 +13,9 @@ class FraudModel:
     def __init__(self):
         self.model = None
         self.scaler = None
-        self.model_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fraud_model.pkl')
-        self.scaler_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fraud_scaler.pkl')
+        base_dir = '/tmp' if os.environ.get('VERCEL') else os.path.dirname(os.path.abspath(__file__))
+        self.model_path = os.path.join(base_dir, 'fraud_model.pkl')
+        self.scaler_path = os.path.join(base_dir, 'fraud_scaler.pkl')
         self.features = None
         
     def load_data(self, filepath=None):
@@ -165,9 +166,12 @@ class FraudModel:
     def create_evaluation_plots(self, y_true, y_pred, y_prob):
         """Create confusion matrix and ROC curve plots"""
         # Set up directory for plots
-        static_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'static', 'images')
+        if os.environ.get('VERCEL'):
+            static_dir = '/tmp/fraud_static_images'
+        else:
+            static_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'static', 'images')
         if not os.path.exists(static_dir):
-            os.makedirs(static_dir)
+            os.makedirs(static_dir, exist_ok=True)
         
         # Confusion Matrix
         plt.figure(figsize=(8, 6))
